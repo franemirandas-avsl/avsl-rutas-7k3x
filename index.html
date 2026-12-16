@@ -168,6 +168,36 @@ button{font:inherit;color:inherit}
 .qt tr[data-q]{cursor:pointer}
 .qwrap{overflow-x:auto}
 .more{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:600;justify-self:start}
+/* tabla de rutas */
+.wrap>*,.chg,.box,#dBody,.chg>*,.box>*,#dBody>*{min-width:0}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);position:sticky;top:44px;background:var(--bg);z-index:1;padding-top:4px}
+.tab{border:0;background:transparent;padding:8px 12px;font-weight:600;cursor:pointer;border-bottom:3px solid transparent;color:var(--muted)}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.search{flex:1 1 200px;min-width:0;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 10px;font:inherit;color:var(--ink)}
+.tw{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:10px;background:var(--panel);position:relative}
+.rt{border-collapse:separate;border-spacing:0;font-size:13px;width:100%;min-width:1180px}
+.rt th{position:sticky;top:0;background:var(--panel);z-index:2;text-align:left;font-size:11px;font-weight:600;color:var(--muted);padding:8px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none}
+.rt th[aria-sort="ascending"]::after{content:" ▲"} .rt th[aria-sort="descending"]::after{content:" ▼"}
+.rt td{padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
+.rt td.dr{white-space:normal;min-width:120px;max-width:220px}
+.rt tr{cursor:pointer} .rt tbody tr:hover td{background:var(--track)}
+.rt tr.hl td{background:var(--risk-bg)}
+.rt th:first-child,.rt td:first-child{position:sticky;left:0;background:var(--panel);z-index:1;font-family:var(--f-display);font-weight:700;font-size:15px}
+.rt th:first-child{z-index:3}
+.rt tbody tr:hover td:first-child{background:var(--track)} .rt tr.hl td:first-child{background:var(--risk-bg)}
+.st{display:inline-flex;align-items:center;gap:5px;font-weight:600;font-size:12px;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.st b{font-family:var(--f-mono);font-size:11px}
+.st.B{background:var(--behind-bg);color:var(--behind)} .st.R{background:var(--risk-bg);color:var(--risk)} .st.O{background:var(--track);color:var(--muted)} .st.A{background:var(--ahead-bg);color:var(--ahead)} .st.C{background:var(--done-bg);color:var(--done)} .st.N{background:var(--track);color:var(--muted)}
+.flag{font-size:11px;font-weight:700;color:var(--behind);margin-left:4px}
+.swipe{font-size:12px;color:var(--muted);display:none}
+@media (max-width:760px){.swipe{display:block}}
+.ficha{display:grid;gap:10px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.kv div{background:var(--track);border-radius:8px;padding:8px 10px;display:grid;gap:2px}
+.kv b{font-family:var(--f-display);font-size:19px}
+.back{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:600;justify-self:start}
+@media (min-width:900px){.drawer{width:min(1180px,96vw)}}
 @media (max-width:560px){h1{font-size:25px}.board{grid-template-columns:1fr}.pct{font-size:36px}}
 @media (prefers-reduced-motion:no-preference){.bar i{transition:width .6s ease}}
 </style>
@@ -195,6 +225,11 @@ button{font:inherit;color:inherit}
       <div class="legend"><span><i style="background:var(--behind)"></i>Retrasada</span><span><i style="background:var(--risk)"></i>En riesgo</span><span><i style="background:var(--ontime)"></i>A tiempo</span><span><i style="background:var(--ahead)"></i>Adelantada</span><span><i style="background:transparent;box-shadow:inset 0 0 0 2px var(--done)"></i>Completada</span><span>· un cuadrado por ruta · toca un site para ver el detalle</span></div>
     </div>
     <div class="board" id="board"><div class="placeholder">Esperando la primera actualización. Aquí aparecerá un semáforo por site con un cuadrado por ruta.</div></div>
+  </section>
+
+  <section class="chg" id="todas" hidden>
+    <div class="top"><h2>Todas las rutas <span class="lbl" id="tH"></span></h2><div class="note">Las más atrasadas de todos los sites. Toca una fila para ver la ficha de la ruta.</div></div>
+    <div id="tbody"></div>
   </section>
 
   <section class="chg" id="bloques" hidden></section>
@@ -264,7 +299,7 @@ function madridNow(){
   return {f:`${p.year}-${p.month}-${p.day}`,m:(+p.hour%24)*60+ +p.minute};
 }
 function sr(r){r=String(r??"");if(!r.startsWith("RDM_"))return r;const t=r.slice(4);return !t||t==="rescate"?"Rescate":"Rescate "+t.split("_")[0]}
-function allRoutes(s){return (s.rt||"").split(";").filter(Boolean).map(t=>{const [ru,st,pc,p,dl,dr,cy,sal,drs]=t.split("|");const d=drs||dr||"";return {ru:sr(ru),st,pc:+pc,p:+p,dl:+dl,dr:/^(sin|sin asignar|)$/i.test(d.trim())?"Sin asignar":d,cy,sal}})}
+function allRoutes(s){return (s.rt||"").split(";").filter(Boolean).map(t=>{const [ru,st,pc,p,dl,dr,cy,sal,drs]=t.split("|");const d=drs||dr||"";return {raw:ru,ru:sr(ru),st,pc:+pc,p:+p,dl:+dl,dr:/^(sin|sin asignar|)$/i.test(d.trim())?"Sin asignar":d,cy,sal}})}
 const VCY={VES2:["A","B","C"],VCN1:["A","B","C"],VAD4:["A","E","B","C"]};
 // Ciclo VOLTA en curso: en cuanto arranca el siguiente, las rutas del anterior dejan de mostrarse
 function curCycle(s){const o=VCY[s.c];if(!o)return null;if(s.cc&&o.includes(s.cc))return s.cc;let m=0;allRoutes(s).forEach(r=>{const i=o.indexOf(r.cy);if(i>m&&(r.pc>0||r.st==="C"))m=i});return o[m]}
@@ -410,7 +445,7 @@ document.addEventListener("click",e=>{const f=e.target.closest(".fchip");if(f){C
 
 const RZ={CUSTOMER_UNAVAILABLE:"Cliente no disponible",BUSINESS_CLOSED:"Negocio cerrado",RESCHEDULED_BY_CUSTOMER:"Reprogramado por el cliente",NO_LOCKER_AVAILABLE:"Sin taquilla disponible",OBJECT_MISSING:"Paquete no encontrado",INACCESSIBLE_DELIVERY_LOCATION:"Lugar de entrega inaccesible",BAD_WEATHER:"Mal tiempo",UNSAFE_DUE_TO_DOG:"Perro, no es seguro",NO_SECURE_LOCATION:"Sin lugar seguro",LOCKER_ISSUE:"Incidencia en taquilla",ADDRESS_NOT_FOUND:"Dirección no encontrada",LOCKER_SPACE_INSUFFICIENT:"Taquilla sin espacio",OTP_NOT_AVAILABLE:"Cliente sin código OTP",MISSING_OR_INCORRECT_ACCESS_CODE:"Código de acceso erróneo",SHIPMENT_NOT_READY:"Envío no preparado",COLLECTED_BY_CUSTOMER:"Ya recogido por el cliente",INACCESSIBLE_PICKUP_LOCATION:"Recogida inaccesible",PICKED_BY_CUSTOMER:"Ya recogido por el cliente",NONE:"Sin motivo",OTRO:"Otro motivo"};
 const rzn=k=>RZ[k]||String(k).toLowerCase().replace(/_/g," ").replace(/^./,c=>c.toUpperCase());
-let QFIL="";let RES=null,BLQ=null;
+let QFIL="";let RES=null,BLQ=null;const TAB={};
 function qAgg(list){const A={at:0,pend:0,rec:0,dbl:0,rz:{},hr:{},hb:{},pk:{},tr:[]};
   list.forEach(s=>{const q=s.q2;if(!q)return;["at","pend","rec","dbl"].forEach(k=>A[k]+=q[k]||0);
     ["rz","hr","hb","pk"].forEach(k=>Object.entries(q[k]||{}).forEach(([x,n])=>A[k][x]=(A[k][x]||0)+n));
@@ -473,7 +508,88 @@ function renderResumen(){
   ${RES.s.map(s=>`<tr data-site="${s.c}" style="cursor:pointer"><td>${s.c}</td><td>${s.r}</td><td>${fp(pct(s.pc,s.p))}%</td><td>${nf.format(s.e)}</td><td>${nf.format(s.d)}</td><td>${fp(pct(s.e,s.pq||s.e+s.d))}%</td><td>${esc(s.ul||"—")}</td><td>${cnt(s.c,"rescate")}</td><td>${cnt(s.c,"parado")}</td><td>${cnt(s.c,"jornada")}</td><td>${cnt(s.c,"salida_tarde")}</td></tr>`).join("")}</tbody></table></div>
   <div class="note">% entrega = entregados / paquetes de la ruta. Alertas: veces que saltaron durante el día. El Excel con el detalle por ruta y conductor se envía al cerrar el día.</div></div>`}
 
-function openSite(code){
+
+// ---------- tabla de rutas (por site y global) ----------
+const fm=h=>{if(!h)return null;const [a,b]=String(h).split(":").map(Number);return a*60+b};
+function rowsOf(s){const dx=new Map((s.dx||[]).map(x=>[x.ru+"|"+x.pl,x]));const a=alerts(s);
+  const pa=new Set(a.pa.map(x=>x.ru)),jo=new Set(a.jo.filter(x=>x.ya).map(x=>x.ru)),jp=new Set(a.jo.filter(x=>!x.ya).map(x=>x.ru));
+  return allRoutes(s).map(r=>{const x=dx.get(r.raw+"|"+r.sal)||null;const fails=x?Object.values(x.fa||{}).reduce((n,l)=>n+l.length,0):null;
+    return {...r,c:s.c,x,pend:Math.max(0,r.p-r.pc),fails,parado:pa.has(r.ru),fuera:jo.has(r.ru),noacaba:jp.has(r.ru),cp:r.st==="C"&&r.pc<r.p}})}
+const STI={B:"▼",R:"!",O:"=",A:"▲",C:"✓",N:"·"};
+const stBadge=r=>`<span class="st ${r.st}" title="${STN[r.st]}"><b>${STI[r.st]||"·"}</b>${r.cp?"Completada con pendientes":STN[r.st]}</span>${r.parado?`<span class="flag" title="Conductor parado">❚❚ parado</span>`:""}${r.fuera?`<span class="flag" title="Fuera de jornada">⏱ fuera</span>`:r.noacaba?`<span class="flag" title="No acaba en su jornada" style="color:var(--risk)">⏱ no acaba</span>`:""}`;
+const COLS=[
+ {k:"ru",t:"Ruta",v:r=>r.ru,h:r=>esc(r.ru)},
+ {k:"c",t:"Site",v:r=>r.c,h:r=>esc(r.c),g:1},
+ {k:"dr",t:"Conductor(es)",v:r=>r.dr,h:r=>esc(r.dr),cl:"dr"},
+ {k:"cy",t:"Ciclo",v:r=>r.cy||"",h:r=>esc(r.cy||"—")},
+ {k:"st",t:"Estado",v:r=>SORD[r.st]*1000+r.dl,h:stBadge},
+ {k:"pc",t:"Paradas",v:r=>r.p?r.pc/r.p:0,h:r=>`${r.pc}/${r.p}`},
+ {k:"pend",t:"Pendientes",v:r=>r.pend,h:r=>r.pend},
+ {k:"dl",t:"Vs plan",v:r=>r.dl,h:r=>`<span class="${r.dl<0?"neg":r.dl>0?"pos":""}">${sg(r.dl)}</span>`},
+ {k:"pk",t:"Paquetes entr./rest.",v:r=>r.x&&r.x.pk_done!=null?r.x.pk_done:-1,h:r=>r.x&&r.x.pk_done!=null?`${r.x.pk_done}/${r.x.pk_left}`:"—"},
+ {k:"fails",t:"Intentos fallidos",v:r=>r.fails??-1,h:r=>r.fails??"—"},
+ {k:"rea",t:"Reintentables",v:r=>r.x?r.x.rea:-1,h:r=>r.x?r.x.rea:"—"},
+ {k:"ua",t:"Última actividad",v:r=>r.x&&r.x.um!=null?r.x.um:-1,h:r=>r.x&&r.x.ua?`${esc(r.x.ua)}${r.x.um!=null?` <span class="${r.x.um>=30?"neg":"note"}">(${r.x.um} min)</span>`:""}`:"—"},
+ {k:"eta",t:"Fin estimado",v:r=>fm(r.x&&r.x.eta)??9999,h:r=>{const e=r.x&&r.x.eta,f=r.x&&r.x.shift_end;return e?`<span class="${f&&fm(e)>fm(f)?"neg":""}">${esc(e)}</span>`:"—"}},
+ {k:"fin",t:"Fin de jornada",v:r=>fm(r.x&&r.x.shift_end)??9999,h:r=>r.x&&r.x.shift_end?esc(r.x.shift_end):"—"},
+ {k:"sal",t:"Salida prev./real",v:r=>fm(r.sal)??9999,h:r=>`${esc(r.sal||"—")} / ${r.x&&r.x.sa?`<span class="${r.x.ld>=15?"neg":""}">${esc(r.x.sa)}</span>`:"—"}`}
+];
+const TB={};// estado de cada tabla: {q,st,cy,site,sort,dir,max}
+function tablaRutas(id,list,opt={}){const T=TB[id]=TB[id]||{q:"",st:"",cy:"",site:"",sort:"st",dir:1,max:opt.max||0};
+  let L=list.filter(r=>(!T.st||(T.st==="X"?r.parado||r.fuera:r.st===T.st))&&(!T.cy||r.cy===T.cy)&&(!T.site||r.c===T.site)&&(!T.q||(r.ru+" "+r.dr).toLowerCase().includes(T.q.toLowerCase())));
+  const col=COLS.find(c=>c.k===T.sort)||COLS[4];L.sort((a,b)=>{const x=col.v(a),y=col.v(b);return (x<y?-1:x>y?1:0)*T.dir||a.dl-b.dl});
+  const cols=COLS.filter(c=>!c.g||opt.global);const tot=L.length;if(T.max)L=L.slice(0,T.max);
+  const cys=[...new Set(list.map(r=>r.cy).filter(Boolean))].sort((a,b)=>CYO.indexOf(a)-CYO.indexOf(b));
+  const sites=opt.global?[...new Set(list.map(r=>r.c))].sort((a,b)=>ORDER.indexOf(a)-ORDER.indexOf(b)):[];
+  const chip=(f,v,l,n)=>`<button class="fchip" data-tb="${id}" data-f="${f}" data-v="${v}" aria-pressed="${T[f]===v}">${l}${n!=null?` · ${n}`:""}</button>`;
+  const cnt=k=>list.filter(r=>r.st===k).length;
+  return `<div class="tools"><input class="search" type="search" data-tbq="${id}" placeholder="Buscar ruta o conductor" value="${esc(T.q)}" aria-label="Buscar ruta o conductor"></div>
+  ${sites.length?`<div class="filters">${chip("site","","Todos los sites")}${sites.map(c=>chip("site",c,c,list.filter(r=>r.c===c).length)).join("")}</div>`:""}
+  <div class="filters">${chip("st","","Todos los estados",list.length)}${["B","R","O","A","C"].filter(k=>cnt(k)).map(k=>chip("st",k,STN[k],cnt(k))).join("")}${list.some(r=>r.parado||r.fuera)?chip("st","X","Parados o fuera de jornada",list.filter(r=>r.parado||r.fuera).length):""}${cys.length?cys.map(k=>chip("cy",k===T.cy?"":k,`Ciclo ${k}`)).join(""):""}</div>
+  <div class="swipe">Desliza la tabla a los lados para ver todas las columnas →</div>
+  <div class="tw"><table class="rt num"><thead><tr>${cols.map(c=>`<th data-tbs="${id}" data-k="${c.k}" ${T.sort===c.k?`aria-sort="${T.dir>0?"ascending":"descending"}"`:""}>${c.t}</th>`).join("")}</tr></thead>
+  <tbody>${L.map(r=>`<tr data-ruta="${esc(r.c)}|${esc(r.raw)}|${esc(r.sal)}" class="${opt.hl&&opt.hl===r.ru?"hl":""}">${cols.map(c=>`<td class="${c.cl||""}">${c.h(r)}</td>`).join("")}</tr>`).join("")||`<tr><td colspan="${cols.length}" class="note">Ninguna ruta con este filtro.</td></tr>`}</tbody></table></div>
+  <div class="note">${tot>L.length?`Mostrando ${L.length} de ${tot} rutas. <button class="more" data-tbm="${id}">Ver todas</button>`:`${pl(tot,"ruta","rutas")}`} · orden inicial: retrasadas primero · toca una cabecera para ordenar</div>`}
+function rerender(id){if(id==="todas")renderTodas();else if(OPEN)openSite(OPEN,{tab:"rutas",keep:1})}
+document.addEventListener("click",e=>{const c=e.target.closest("[data-tb]");if(c){const T=TB[c.dataset.tb];T[c.dataset.f]=T[c.dataset.f]===c.dataset.v?"":c.dataset.v;rerender(c.dataset.tb);return}
+  const h=e.target.closest("[data-tbs]");if(h){const T=TB[h.dataset.tbs];if(T.sort===h.dataset.k)T.dir*=-1;else{T.sort=h.dataset.k;T.dir=h.dataset.k==="dl"||h.dataset.k==="pc"?1:h.dataset.k==="st"?1:-1}rerender(h.dataset.tbs);return}
+  const m=e.target.closest("[data-tbm]");if(m){TB[m.dataset.tbm].max=0;rerender(m.dataset.tbm);return}
+  const tr=e.target.closest("tr[data-ruta]");if(tr){const [c,raw,sal]=tr.dataset.ruta.split("|");openRuta(c,raw,sal);return}});
+let qT=null;document.addEventListener("input",e=>{const i=e.target.closest("[data-tbq]");if(!i)return;TB[i.dataset.tbq].q=i.value;clearTimeout(qT);qT=setTimeout(()=>{rerender(i.dataset.tbq);const n=document.querySelector(`[data-tbq="${i.dataset.tbq}"]`);if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},200)});
+function renderTodas(){const el=$("todas");if(!SNAP){el.hidden=true;return}el.hidden=false;$("tH").textContent=`· lectura de las ${SNAP.h}`;
+  const list=SNAP.s.filter(s=>!s.err).flatMap(rowsOf);$("tbody").innerHTML=tablaRutas("todas",list,{global:1,max:25})}
+// ficha de una ruta
+function rutaEvol(c,raw,sal){const k=c+"|"+raw+"|"+sal,v=(HIST&&HIST.rp&&HIST.rp[k])||"";const pts=v.split(";").filter(Boolean).map(t=>{const [h,a,b]=t.split(",");return {h,a:+a,b:b===""?null:+b}});
+  if(pts.length<2)return `<div class="note">La evolución de la ruta aparece a partir de la segunda lectura con la extensión 1.9 o posterior.</div>`;
+  const W=320,H=90,px=28,mx=Math.max(1,...pts.map(p=>Math.max(p.a,p.b||0))),t0=fm(pts[0].h),t1=Math.max(t0+30,fm(pts[pts.length-1].h));
+  const X=h=>px+(W-px-6)*(fm(h)-t0)/(t1-t0),Y=y=>H-16-(H-24)*y/mx;
+  const line=(f,st,dash)=>`<path d="${pts.filter(p=>f(p)!=null).map((p,i)=>`${i?"L":"M"}${X(p.h).toFixed(1)},${Y(f(p)).toFixed(1)}`).join(" ")}" fill="none" stroke="${st}" stroke-width="2" ${dash?'stroke-dasharray="4 3"':""} vector-effect="non-scaling-stroke"/>`;
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:120px" role="img" aria-label="Paradas hechas frente al plan a lo largo del día">
+   <text x="2" y="${Y(mx)+4}" font-size="9" fill="var(--muted)">${mx}</text><text x="2" y="${Y(0)+3}" font-size="9" fill="var(--muted)">0</text>
+   <line x1="${px}" x2="${W-6}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>${line(p=>p.b,"var(--muted)",1)}${line(p=>p.a,"var(--ink)")}
+   <text x="${px}" y="${H-3}" font-size="9" fill="var(--muted)">${esc(pts[0].h)}</text><text x="${W-6}" y="${H-3}" font-size="9" fill="var(--muted)" text-anchor="end">${esc(pts[pts.length-1].h)}</text></svg>
+   <div class="legend"><span><i style="background:var(--ink)"></i>Paradas hechas</span><span><i style="background:var(--muted)"></i>Plan</span></div>`}
+let FROM=null;
+function openRuta(c,raw,sal){const s=SNAP.s.find(x=>x.c===c);if(!s)return;const r=rowsOf(s).find(x=>x.raw===raw&&x.sal===sal);if(!r)return;const x=r.x||{};
+  if(OPEN!==c){openSite(c,{tab:"rutas"})}FROM={c,ru:r.ru};
+  const fa=Object.entries(x.fa||{}).sort((a,b)=>b[1].length-a[1].length);
+  const al=alertItems(s).filter(i=>i.x.ru===r.ru);const ev=eventos(c).filter(e=>sr(e.ru)===r.ru);
+  const v=(l,val,cl="")=>`<div><span class="lbl">${l}</span><b class="${cl}">${val??"—"}</b></div>`;
+  $("dBody").innerHTML=`<div class="ficha"><button class="back" id="fBack">← Volver a las rutas de ${esc(c)}</button>
+   <div class="box"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><div><span class="lbl">${esc(c)}${r.cy?` · ciclo ${esc(r.cy)}`:""} · ${esc(r.dr)}</span><h3 class="code">${esc(r.ru)}</h3></div><div>${stBadge(r)}</div></div>
+   <div class="kv num">${v("Paradas",`${r.pc}/${r.p}`)}${v("Pendientes",r.pend)}${v("Vs plan",sg(r.dl),r.dl<0?"neg":"pos")}${v("Paquetes entregados",x.pk_done)}${v("Paquetes por entregar",x.pk_left)}${v("Devueltos",x.dev)}
+   ${v("Intentos fallidos",r.fails)}${v("Paquetes con fallo",x.pk_failed)}${v("Reintentables",x.rea)}${v("No entregables",x.und)}${v("2 o más intentos",x.dbl)}${v("Paradas sin planificar",x.sp)}
+   ${v("Salida prevista",esc(r.sal||"—"))}${v("Salida real",x.sa?`${esc(x.sa)}${x.ld!=null?` (${x.ld>0?"+":""}${x.ld} min)`:""}`:"—",x.ld>=15?"neg":"")}${v("Última actividad",x.ua?`${esc(x.ua)}${x.um!=null?` · ${x.um} min`:""}`:"—",x.um>=30?"neg":"")}
+   ${v("Ritmo última hora",x.pace!=null?`${x.pace} paradas`:"—")}${v("Fin estimado",esc(x.eta||"—"),x.eta&&x.shift_end&&fm(x.eta)>fm(x.shift_end)?"neg":"")}${v("Fin de jornada",esc(x.shift_end||"—"))}</div>
+   ${r.x?"":`<div class="note">Esta ruta aún no tiene detalle (la extensión no pudo leerlo en esta lectura).</div>`}</div>
+   <div class="box"><h2>Evolución en el día</h2>${rutaEvol(c,raw,sal)}</div>
+   ${al.length?`<div class="box"><h2>Alertas de la ruta</h2><div class="ulist">${al.map(i=>`<div class="ui" style="cursor:default"><span class="code" style="font-size:14px">${esc(PRIO.find(p=>p[0]===i.t)[1])}</span><span class="txt">${i.w}</span></div>`).join("")}</div></div>`:""}
+   <div class="box"><h2>Intentos fallidos</h2>${fa.length?fa.map(([k,l])=>`<div class="rz"><span>${esc(rzn(k))}</span><span class="mono" style="white-space:normal">${l.map(esc).join(" · ")}</span><b class="num">${l.length}</b></div>`).join(""):`<div class="empty">Sin intentos fallidos.</div>`}
+   ${(x.fat||[]).length?`<div class="qwrap"><table class="qt num"><thead><tr><th>Hora</th><th style="text-align:left">Motivo</th><th>Intento nº</th><th>Resultado</th></tr></thead><tbody>${x.fat.map(f=>`<tr><td>${esc(f.h||"—")}</td><td style="text-align:left">${esc(rzn(f.code))}</td><td>${f.retry}</td><td>${f.resolved===true?'<span class="pos">Entregado después</span>':f.resolved===false?'<span class="neg">No entregado</span>':"Pendiente"}</td></tr>`).join("")}</tbody></table></div>`:""}</div>
+   ${ev.length?`<div class="box"><h2>Cambios de la ruta hoy</h2>${timeline(ev,24)}</div>`:""}</div>`;
+  $("fBack").addEventListener("click",()=>openSite(c,{tab:"rutas",hl:r.ru}));$("drawer").scrollTop=0}
+
+function openSite(code,o={}){
   const s=SNAP?.s.find(x=>x.c===code);if(!s)return;OPEN=code;
   const sev=severity(s),a=alerts(s),rs=routes(s);
   const n=nums(s),pr=pct(n.pc,n.p),pl=pct(n.pp,n.p),dl=n.pc-n.pp;
@@ -484,9 +600,9 @@ function openSite(code){
   const groups=AL.filter(g=>a[g.k].length).map(g=>`<div class="agroup ${g.sev}"><span class="lbl">${g.t} · ${a[g.k].length}</span>${a[g.k].map(x=>`<div class="ai"><span class="mono">${esc(x.ru)}</span><span class="dr" title="${esc(x.dr)}">${esc(x.dr)}</span><span></span><span class="meta num">${g.line(x)}</span></div>`).join("")}</div>`).join("")
     +(a.wa.length?`<div class="agroup crit"><span class="lbl">Anomalías de horas · ${a.wa.length}</span>${a.wa.map(x=>`<div class="ai"><span class="dr" style="grid-column:1 / 4">${esc(x.dr||"Conductor sin identificar")}</span><span class="meta">Anomalía de horas registrada por Amazon</span></div>`).join("")}</div>`:"");
   const rrow=(r,kind)=>`<div class="ai"><span class="mono">${esc(r.ru)}</span><span class="dr" title="${esc(r.dr)}">${esc(r.dr)}</span><span class="dl num ${kind==="good"?"pos":"neg"}">${sg(r.dl)}</span><span class="meta num">${STN[r.st]} · ${r.pc}/${r.p} paradas${r.sal?` · sale ${esc(r.sal)}`:""}${r.cy?` · ciclo ${esc(r.cy)}`:""}</span></div>`;
-  $("drawer").innerHTML=`
-    <div class="dh"><div><span class="lbl">${VOLTA.has(s.c)?"VOLTA":"Next Day"}${n.cc?` · ciclo ${n.cc} en curso`:""} · ${n.r} rutas${n.nd!=null?` · ${n.nd} conductores`:""} · ${SEVTXT[sev]}</span><h3 id="dTitle" class="code">${esc(s.c)}</h3></div><button class="close" id="dClose">Cerrar</button></div>
-    <div class="box">
+  const tab=o.tab||TAB[code]||"resumen";TAB[code]=tab;
+  const TABS=[["resumen","Resumen"],["rutas",`Rutas · ${allRoutes(s).length}`],["alertas",`Alertas · ${nAlerts(s)}`],["calidad","Calidad"],["historial","Historial"]];
+  const resumen=`<div class="box">
       <div class="lbl" style="margin-bottom:-6px">Paradas hechas${n.cc?` · ciclo ${esc(n.cc)}`:""}</div><div class="big"><span class="pct num">${fp(pr)}<small>%</small></span><span class="trend num"><b class="${dl>=0?"pos":"neg"}">${sg(dl)} paradas</b><span class="note">frente al plan (${fp(pl)}%)</span></span></div>
       <div class="bar"><i style="width:${pr}%"></i><u style="left:calc(${pl}% - 1px)"></u></div>
       ${pkLine(s)}
@@ -495,15 +611,24 @@ function openSite(code){
       <div><span class="lbl">Evolución de hoy</span>${spark(s.c)}</div>
     </div>
     ${cyc}
-    <div class="box"><h2>Alertas</h2>${groups||`<div class="empty">Sin alertas en este site.</div>`}</div>
-    ${qBox(s)}
-    ${eventos(s.c).length?`<div class="box"><h2>Cambios de hoy</h2><div>${timeline(eventos(s.c),24)}</div></div>`:""}
     <div class="box"><h2>Apoyo entre rutas</h2>
       <div class="agroup crit"><span class="lbl">Necesitan apoyo · ${behind.length}</span>${behind.length?behind.map(r=>rrow(r,"bad")).join(""):`<div class="empty">Ninguna ruta por detrás del plan.</div>`}</div>
       <div class="agroup good"><span class="lbl">Pueden dar soporte</span>${ahead.length?ahead.map(r=>rrow(r,"good")).join(""):`<div class="empty">Ninguna ruta en curso va por delante del plan.</div>`}</div>
     </div>`;
+  const body={resumen,
+    rutas:`<div class="box">${tablaRutas("site-"+code,rowsOf(s),{hl:o.hl})}</div>`,
+    alertas:`<div class="box"><h2>Alertas <span class="lbl">lectura de las ${esc(SNAP.h)}</span></h2>${groups||`<div class="empty">Sin alertas en este site.</div>`}</div>`,
+    calidad:qBox(s)||`<div class="box"><div class="empty">Sin datos de calidad en esta lectura.</div></div>`,
+    historial:`<div class="box"><h2>Evolución de hoy</h2>${spark(s.c)}</div>${eventos(s.c).length?`<div class="box"><h2>Cambios de hoy</h2><div>${timeline(eventos(s.c),24)}</div></div>`:`<div class="box"><div class="empty">Aún no hay cambios hoy.</div></div>`}`}[tab];
+  const keepScroll=o.keep?$("drawer").scrollTop:0;
+  $("drawer").innerHTML=`
+    <div class="dh"><div><span class="lbl">${VOLTA.has(s.c)?"VOLTA":"Next Day"}${n.cc?` · ciclo ${n.cc} en curso`:""} · ${n.r} rutas${n.nd!=null?` · ${n.nd} conductores`:""} · ${SEVTXT[sev]} · lectura de las ${esc(SNAP.h)}</span><h3 id="dTitle" class="code">${esc(s.c)}</h3></div><button class="close" id="dClose">Cerrar</button></div>
+    <div class="tabs" role="tablist">${TABS.map(([k,l])=>`<button class="tab" role="tab" data-tab="${k}" aria-selected="${k===tab}">${l}</button>`).join("")}</div>
+    <div id="dBody" style="display:grid;gap:14px">${body}</div>`;
+  $("drawer").scrollTop=keepScroll;if(o.hl){const h=$("drawer").querySelector("tr.hl");if(h)h.scrollIntoView({block:"center"})}
+  $("drawer").querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>openSite(code,{tab:b.dataset.tab})));
   $("drawer").hidden=false;$("shade").hidden=false;document.body.style.overflow="hidden";
-  $("dClose").addEventListener("click",closeSite);$("dClose").focus();
+  $("dClose").addEventListener("click",closeSite);if(!o.keep)$("dClose").focus({preventScroll:true});
   try{if(location.hash!=="#"+code) history.replaceState(null,"","#"+code)}catch(e){}
 }
 function closeSite(){OPEN=null;$("drawer").hidden=true;$("shade").hidden=true;document.body.style.overflow="";try{if(location.hash)history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
@@ -517,8 +642,8 @@ function render(){
   if(!SNAP) return;
   const S=[...SNAP.s].sort((a,b)=>ORDER.indexOf(a.c)-ORDER.indexOf(b.c));
   ["boardH","qH"].forEach(i=>$(i).textContent=`· lectura de las ${SNAP.h}`);{const hs=eventos("").map(e=>e.h).sort();$("cH").textContent=hs.length?`· última lectura con cambios ${hs[hs.length-1]}`:""}
-  renderKpis(S);renderUrgent(S);renderBoard(S);renderBloques();renderResumen();renderCalidad(S);renderCambios();
-  if(OPEN) openSite(OPEN); else {const h=location.hash.slice(1);if(h&&ORDER.includes(h))openSite(h)}
+  renderKpis(S);renderUrgent(S);renderBoard(S);renderTodas();renderBloques();renderResumen();renderCalidad(S);renderCambios();
+  if(OPEN) openSite(OPEN,{keep:1}); else {const h=location.hash.slice(1);if(h&&ORDER.includes(h))openSite(h)}
 }
 
 async function cargar(){
