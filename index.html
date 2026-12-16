@@ -182,7 +182,7 @@ button{font:inherit;color:inherit}
     </div>
     <div>
       <div class="stamp off" id="stamp"><span class="dot"></span><span id="stampTxt">Sin datos todavía</span></div>
-      <div class="note" id="stampNote">Se actualiza cada hora de 8:00 a 22:00 y cierra el día a las 23:30.</div>
+      <div class="note" id="stampNote">Se actualiza cada 30 min de 8:00 a 22:00 y cierra el día a las 23:30.</div>
     </div>
   </header>
   <div class="kpis num" id="kpis"></div>
@@ -191,7 +191,7 @@ button{font:inherit;color:inherit}
 
   <section style="display:grid;gap:10px">
     <div class="top">
-      <h2>Sites</h2>
+      <h2>Sites <span class="lbl" id="boardH"></span></h2>
       <div class="legend"><span><i style="background:var(--behind)"></i>Retrasada</span><span><i style="background:var(--risk)"></i>En riesgo</span><span><i style="background:var(--ontime)"></i>A tiempo</span><span><i style="background:var(--ahead)"></i>Adelantada</span><span><i style="background:transparent;box-shadow:inset 0 0 0 2px var(--done)"></i>Completada</span><span>· un cuadrado por ruta · toca un site para ver el detalle</span></div>
     </div>
     <div class="board" id="board"><div class="placeholder">Esperando la primera actualización. Aquí aparecerá un semáforo por site con un cuadrado por ruta.</div></div>
@@ -203,7 +203,7 @@ button{font:inherit;color:inherit}
 
   <section class="chg" id="calidad" hidden>
     <div class="top">
-      <h2>Calidad de entrega</h2>
+      <h2>Calidad de entrega <span class="lbl" id="qH"></span></h2>
       <div class="note">Paquetes con intento fallido. Si un paquete se entrega en un intento posterior deja de contar como pendiente, pero sigue contando como reintento.</div>
     </div>
     <div class="filters" id="qfil"></div>
@@ -212,7 +212,7 @@ button{font:inherit;color:inherit}
 
   <section class="chg">
     <div class="top">
-      <h2>Qué ha cambiado</h2>
+      <h2>Qué ha cambiado <span class="lbl" id="cH"></span></h2>
       <div class="note">Lo que ha pasado entre cada lectura y la anterior: rescates, rutas que mejoran o empeoran, alertas nuevas y resueltas, salidas y ritmo.</div>
     </div>
     <div class="filters" id="cfil"></div>
@@ -233,12 +233,13 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const nf=new Intl.NumberFormat("es-ES");
 const pct=(a,b)=>b?Math.round(a*1000/b)/10:0;
-// paquetes del día: entregados + devueltos + restantes que no se han devuelto (mismo criterio que el reporte)
-const paq=s=>(s.e||0)+(s.d||0)+Math.max(0,(s.q||0)-(s.d||0));
+// paquetes del día: entregados + devueltos + por entregar (en Amazon "restantes" no incluye los devueltos)
+const paq=s=>(s.e||0)+(s.d||0)+(s.q||0);
+const pl=(n,a,b)=>`${nf.format(n)} ${n===1?a:b}`;
 const pkLine=s=>{const t=paq(s);return t?`<div class="pkl num"><b>${fp(pct(s.e,t))}%</b> paquetes entregados <span>· ${nf.format(s.e)} de ${nf.format(t)}${VOLTA.has(s.c)?" en el día":""}</span></div>`:""};
 const fp=n=>n.toLocaleString("es-ES");
 const sg=n=>(n>0?"+":n<0?"−":"")+nf.format(Math.abs(n));
-let SNAP=null,HIST=null,CAMB=null,OPEN=null,CFIL="",CMAX=8;
+let SNAP=null,HIST=null,CAMB=null,OPEN=null,CFIL="",CMAX=8,CADA=30;
 
 const ICON={
   pa:'<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2.5" width="3.4" height="11" rx="1" fill="currentColor"/><rect x="9.6" y="2.5" width="3.4" height="11" rx="1" fill="currentColor"/></svg>',
@@ -250,10 +251,10 @@ const ICON={
   ev:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z" fill="currentColor"/></svg>'
 };
 const AL=[
-  {k:"pa",t:"Conductor parado",s:"Parados",sev:"crit",line:x=>`<strong>${x.m} min</strong> sin actividad · ${x.pe} paradas pendientes`},
-  {k:"jo",t:"No acaba en su jornada",s:"Jornada",sev:"crit",line:x=>x.ya?`Fuera de jornada desde las <strong>${esc(x.fin)}</strong> · ${x.pe} paradas pendientes`:`Acabaría hacia las <strong>${esc(x.pr)}</strong>, jornada hasta las ${esc(x.fin)} (+${x.ov} min) · ${x.pe} pendientes`},
+  {k:"pa",t:"Conductor parado",s:"Parados",sev:"crit",line:x=>`<strong>${x.m} min</strong> sin actividad · ${pl(x.pe,"parada pendiente","paradas pendientes")}`},
+  {k:"jo",t:"No acaba en su jornada",s:"Jornada",sev:"crit",line:x=>x.ya?`Fuera de jornada desde las <strong>${esc(x.fin)}</strong> · ${pl(x.pe,"parada pendiente","paradas pendientes")}`:`Acabaría hacia las <strong>${esc(x.pr)}</strong>, jornada hasta las ${esc(x.fin)} (+${x.ov} min) · ${pl(x.pe,"pendiente","pendientes")}`},
   {k:"sa",t:"Salida tardía",s:"Salida",sev:"warn",line:x=>x.ns?`<strong>Sin salir</strong> · salida prevista ${esc(x.sal)}`:`Salió tarde · salida prevista ${esc(x.sal)}`},
-  {k:"fr",t:"Franja horaria en riesgo",s:"Franja",sev:"warn",line:x=>`Entregas con hora en riesgo · ${x.pe} paradas pendientes`},
+  {k:"fr",t:"Franja horaria en riesgo",s:"Franja",sev:"warn",line:x=>`Entregas con hora en riesgo · ${pl(x.pe,"parada pendiente","paradas pendientes")}`},
   {k:"ca",t:"Calidad",s:"Calidad",sev:"warn",line:x=>[["dv","devueltos"],["nd","no entregables"],["mi","perdidos"],["pf","recogidas fallidas"],["ra","reintentables"]].filter(([f])=>x[f]).map(([f,l])=>`<strong>${x[f]}</strong> ${l}`).join(" · ")},
   {k:"ev",t:"Furgoneta eléctrica",s:"Eléctrica",sev:"info",line:x=>[x.ri&&x.ri!=="null"&&x.ri!=="undefined"?`Riesgo de batería: ${esc(x.ri)}`:"",x.ch?"Tiene que cargar en la estación":""].filter(Boolean).join(" · ")}
 ];
@@ -262,20 +263,32 @@ function madridNow(){
   const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Madrid",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date()).map(x=>[x.type,x.value]));
   return {f:`${p.year}-${p.month}-${p.day}`,m:(+p.hour%24)*60+ +p.minute};
 }
-function sr(r){r=String(r??"");return r.startsWith("RDM_")?r.split("_").slice(0,2).join("_"):r}
-function allRoutes(s){return (s.rt||"").split(";").filter(Boolean).map(t=>{const [ru,st,pc,p,dl,dr,cy,sal]=t.split("|");return {ru:sr(ru),st,pc:+pc,p:+p,dl:+dl,dr,cy,sal}})}
+function sr(r){r=String(r??"");if(!r.startsWith("RDM_"))return r;const t=r.slice(4);return !t||t==="rescate"?"Rescate":"Rescate "+t.split("_")[0]}
+function allRoutes(s){return (s.rt||"").split(";").filter(Boolean).map(t=>{const [ru,st,pc,p,dl,dr,cy,sal,drs]=t.split("|");const d=drs||dr||"";return {ru:sr(ru),st,pc:+pc,p:+p,dl:+dl,dr:/^(sin|sin asignar|)$/i.test(d.trim())?"Sin asignar":d,cy,sal}})}
 const VCY={VES2:["A","B","C"],VCN1:["A","B","C"],VAD4:["A","E","B","C"]};
 // Ciclo VOLTA en curso: en cuanto arranca el siguiente, las rutas del anterior dejan de mostrarse
 function curCycle(s){const o=VCY[s.c];if(!o)return null;if(s.cc&&o.includes(s.cc))return s.cc;let m=0;allRoutes(s).forEach(r=>{const i=o.indexOf(r.cy);if(i>m&&(r.pc>0||r.st==="C"))m=i});return o[m]}
-function oldSet(s){const cc=curCycle(s);if(!cc)return new Set();const o=VCY[s.c],ci=o.indexOf(cc);return new Set(allRoutes(s).filter(r=>{const i=o.indexOf(r.cy);return i>-1&&i<ci}).map(r=>r.ru))}
-function routes(s){const old=oldSet(s);return allRoutes(s).filter(r=>!old.has(r.ru))}
+// ciclos ya cerrados (VOLTA): se filtra por ciclo, no por código, porque un mismo código puede repetirse en otro ciclo
+function oldCy(s){const cc=curCycle(s);if(!cc)return new Set();const o=VCY[s.c];return new Set(o.slice(0,o.indexOf(cc)))}
+function routes(s){const old=oldCy(s);return allRoutes(s).filter(r=>!old.has(r.cy))}
 function nums(s){const cc=curCycle(s);if(!cc||!s.cy||!s.cy[cc])return {pc:s.pc,p:s.p,pp:s.pp,r:s.r,cc:null,nd:s.nd};const o=VCY[s.c],ci=o.indexOf(cc);let pc=0,p=0,pp=0,r=0;for(const k of o.slice(ci)){const c=s.cy[k];if(c){pc+=c.pc;p+=c.p;pp+=c.pp;r+=c.r}}return {pc,p,pp,r,cc,nd:s.ndc?s.ndc[cc]:undefined}}
 function alerts(s){
-  const a=s.al||{};const o={};const old=oldSet(s);
-  AL.forEach(g=>{o[g.k]=(a[g.k]||[]).filter(x=>g.k!=="jo"||x.ya||x.ov>=15).map(x=>({...x,ru:sr(x.ru)})).filter(x=>!old.has(x.ru))});
-  o.wa=s.wa||[];return o;
+  const a=s.al||{};const o={};const old=oldCy(s);
+  AL.forEach(g=>{o[g.k]=(a[g.k]||[]).filter(x=>g.k!=="jo"||x.ya||x.ov>=15).map(x=>({...x,ru:sr(x.ru),dr:/^(sin|)$/i.test(String(x.dr||"").trim())?"Sin asignar":x.dr})).filter(x=>!x.cy||!old.has(x.cy))});
+  o.wa=(s.wa||[]).map(x=>({...x,dr:!x.dr||(/^A[0-9a-z]{10,}$/i.test(x.dr)&&/\d/.test(x.dr))?"Conductor sin identificar":x.dr}));return o;
 }
-function nAlerts(s){const a=alerts(s);return Object.values(a).reduce((n,l)=>n+l.length,0)}
+// Una sola lista de alertas con prioridad. La cabecera, "Lo urgente ahora" y los iconos de cada site cuentan lo mismo.
+const PRIO=[["pa","Parado"],["sa0","Sin salir"],["jo1","Fuera de jornada"],["jo0","No acaba en su jornada"],["wa","Anomalía de horas"],["ca","Calidad"],["sa1","Salida tardía"],["fr","Franja en riesgo"],["ev","Furgoneta eléctrica"]];
+function alertItems(s){const a=alerts(s),L=[],P=(t,x,sc,w,sev)=>L.push({c:s.c,t,x,sc,w,sev});
+  a.pa.forEach(x=>P("pa",x,900+x.m,`<strong>${esc(x.ru)} · ${esc(x.dr)}</strong> <span>— ${x.m} min sin actividad, ${pl(x.pe,"parada pendiente","paradas pendientes")}</span>`,"crit"));
+  a.sa.forEach(x=>x.ns?P("sa0",x,800,`<strong>${esc(x.ru)} · ${esc(x.dr)}</strong> <span>— sin salir, prevista a las ${esc(x.sal)}</span>`,"crit"):P("sa1",x,300,`<strong>${esc(x.ru)} · ${esc(x.dr)}</strong> <span>— salió tarde, prevista a las ${esc(x.sal)}</span>`,"warn"));
+  a.jo.forEach(x=>x.ya?P("jo1",x,700+Math.min(99,x.pe),`<strong>${esc(x.ru)} · ${esc(x.dr)}</strong> <span>— fuera de jornada desde las ${esc(x.fin)} con ${pl(x.pe,"parada","paradas")}</span>`,"crit"):P("jo0",x,600+Math.min(99,x.ov/5),`<strong>${esc(x.ru)} · ${esc(x.dr)}</strong> <span>— acabaría a las ${esc(x.pr)}, ${x.ov} min tras su jornada</span>`,"crit"));
+  a.wa.forEach(x=>P("wa",x,500,`<strong>${esc(x.dr||"Conductor sin identificar")}</strong> <span>— anomalía de horas registrada por Amazon</span>`,"warn"));
+  a.ca.forEach(x=>P("ca",x,400+Math.min(99,x.n),`<strong>${esc(x.ru)} · ${esc(x.dr)}</strong> <span>— ${pl(x.n,"paquete con incidencia","paquetes con incidencia")}</span>`,"warn"));
+  a.fr.forEach(x=>P("fr",x,200,`<strong>${esc(x.ru)} · ${esc(x.dr)}</strong> <span>— entregas con hora en riesgo, ${pl(x.pe,"parada pendiente","paradas pendientes")}</span>`,"warn"));
+  a.ev.forEach(x=>P("ev",x,100,`<strong>${esc(x.ru)} · ${esc(x.dr)}</strong> <span>— furgoneta eléctrica: ${x.ch?"tiene que cargar en la estación":"riesgo de batería"}</span>`,"info"));
+  return L}
+function nAlerts(s){return alertItems(s).length}
 function severity(s){
   if(s.err) return "none";
   const n=nums(s);if(!n.r) return "none";
@@ -304,31 +317,24 @@ function renderStamp(){
   const now=madridNow();const [hh,mm]=SNAP.h.split(":").map(Number);const age=now.m-(hh*60+mm);
   t.textContent=`Actualizado a las ${SNAP.h}`;
   if(SNAP.f!==now.f){st.className="stamp off";n.textContent="Datos de otro día. Hoy aún no hay actualización."}
-  else if(age>75&&now.m<=22*60+30){st.className="stamp stale";n.textContent=`Hace ${Math.floor(age/60)} h ${age%60} min. Revisa que el ordenador y Chrome estén encendidos.`}
-  else{st.className="stamp";n.textContent=`Hace ${Math.max(0,age)} min · se actualiza cada hora`}
+  else if(age>CADA*2.5&&now.m<=22*60+30){st.className="stamp stale";n.textContent=`Hace ${Math.floor(age/60)} h ${age%60} min. Revisa que el ordenador y Chrome estén encendidos.`}
+  else{st.className="stamp";n.textContent=`Hace ${Math.max(0,age)} min · se actualiza cada ${CADA} min de 8:00 a 22:00`}
 }
 
 function renderKpis(S){
   let r=0,p=0,pc=0,pp=0,e=0,q=0,tp=0,crit=0,al=0;
   let nd=0;S.forEach(s=>{if(s.err)return;nd+=s.nd||0;r+=s.r;p+=s.p;pc+=s.pc;pp+=s.pp;e+=s.e;q+=s.q;tp+=paq(s);al+=nAlerts(s);if(severity(s)==="crit")crit++});
-  $("kpis").innerHTML=`<span><b>${r}</b>rutas</span>${nd?`<span><b>${nd}</b>conductores</span>`:""}<span><b>${fp(pct(pc,p))}%</b>paradas hechas</span><span><b class="${pc-pp>=0?"pos":"neg"}">${sg(pc-pp)}</b>paradas vs plan</span><span><b>${fp(pct(e,tp))}%</b>paquetes entregados</span><span><b>${nf.format(e)}</b>entregados</span><span><b>${nf.format(q)}</b>restantes</span><span><b class="${crit?"neg":""}">${crit}</b>sites en crítico</span><span><b>${al}</b>alertas</span>`;
+  $("kpis").innerHTML=`<span><b>${r}</b>rutas</span>${nd?`<span><b>${nd}</b>conductores</span>`:""}<span><b>${fp(pct(pc,p))}%</b>paradas hechas</span><span><b class="${pc-pp>=0?"pos":"neg"}">${sg(pc-pp)}</b>paradas vs plan</span><span><b>${fp(pct(e,tp))}%</b>paquetes entregados</span><span><b>${nf.format(e)}</b>entregados</span><span><b>${nf.format(q)}</b>por entregar</span><span><b class="${crit?"neg":""}">${crit}</b>sites en crítico</span><span><b class="${al?"neg":""}">${al}</b>alertas</span>`;
 }
 
+function urgentItems(S){return S.filter(s=>!s.err).flatMap(alertItems).sort((a,b)=>b.sc-a.sc)}
 function renderUrgent(S){
-  const items=[];
-  S.forEach(s=>{if(s.err)return;const a=alerts(s);
-    a.pa.forEach(x=>items.push({c:s.c,sc:100+x.m,w:`<strong>${esc(x.ru)} · ${esc(x.dr)}</strong> <span>— ${x.m} min sin actividad, ${x.pe} paradas pendientes</span>`}));
-    a.sa.filter(x=>x.ns).forEach(x=>items.push({c:s.c,sc:95,w:`<strong>${esc(x.ru)} · ${esc(x.dr)}</strong> <span>— sin salir, prevista a las ${esc(x.sal)}</span>`}));
-    a.jo.filter(x=>x.ya&&x.pe>=5).forEach(x=>items.push({c:s.c,sc:80+x.pe,w:`<strong>${esc(x.ru)} · ${esc(x.dr)}</strong> <span>— fuera de jornada desde las ${esc(x.fin)} con ${x.pe} paradas</span>`}));
-    a.jo.filter(x=>!x.ya&&x.ov>=45).forEach(x=>items.push({c:s.c,sc:40+x.ov/2,w:`<strong>${esc(x.ru)} · ${esc(x.dr)}</strong> <span>— acabaría a las ${esc(x.pr)}, ${x.ov} min tras su jornada</span>`}));
-    a.ca.filter(x=>x.n>=8).forEach(x=>items.push({c:s.c,sc:35+x.n,w:`<strong>${esc(x.ru)} · ${esc(x.dr)}</strong> <span>— ${x.n} paquetes con incidencia</span>`}));
-    a.wa.forEach(x=>items.push({c:s.c,sc:70,w:`<strong>${esc(x.dr||"Conductor")}</strong> <span>— anomalía de horas</span>`}));
-  });
-  items.sort((a,b)=>b.sc-a.sc);
+  const items=urgentItems(S);
   const el=$("urgent");el.hidden=false;
   if(!items.length){el.className="urgent calm";el.innerHTML=`<div class="uh"><h2>Lo urgente ahora</h2></div><div class="note">Nada urgente en ningún site.</div>`;return}
   el.className="urgent";
-  el.innerHTML=`<div class="uh"><h2>Lo urgente ahora</h2><span class="lbl">${Math.min(5,items.length)} de ${items.length}</span></div><div class="ulist">${items.slice(0,5).map(i=>`<button class="ui" data-site="${i.c}"><span class="code">${i.c}</span><span class="txt">${i.w}</span></button>`).join("")}</div>`;
+  el.innerHTML=`<div class="uh"><h2>Lo urgente ahora</h2><span class="lbl">${Math.min(5,items.length)} de ${items.length} alertas</span></div><div class="ulist">${items.slice(0,5).map(i=>`<button class="ui" data-site="${i.c}"><span class="code">${i.c}</span><span class="txt">${i.w}</span></button>`).join("")}</div>
+  <div class="note">Mismo recuento que la cabecera y los iconos de cada site. Orden: ${PRIO.map(p=>p[1].toLowerCase()).join(" › ")}; dentro de cada tipo, primero lo más grave (más minutos parado, más paradas o más minutos fuera de jornada).</div>`;
 }
 
 function iconRow(s){
@@ -389,7 +395,7 @@ function timeline(list,max){
   return horas.map(h=>{const items=list.filter(e=>e.h===h);
     const ord={ritmo:0,rescate:1,parado:2,jornada:3,salida_tarde:4,empeora:5,mejora:6,activo:7,salida:8,ciclo:9,fin:10};
     items.sort((a,b)=>(ord[a.t]??20)-(ord[b.t]??20)||String(a.c).localeCompare(String(b.c)));
-    return `<div class="tlh"><b>${esc(h)}</b><span class="lbl">${items.length} cambio${items.length>1?"s":""}</span></div>${items.map(evHtml).join("")}`}).join("");
+    return `<div class="tlh"><b>${esc(h)}</b><span class="lbl">${pl(items.length,"cambio","cambios")}</span></div>${items.map(evHtml).join("")}`}).join("");
 }
 function renderCambios(){
   const all=eventos("");
@@ -418,8 +424,10 @@ function histo(q){const H=[];for(let h=8;h<=22;h++)H.push(h);const mx=Math.max(1
   const cols=H.map(h=>{const t=(q.hr||{})[h]||0,b=(q.hb||{})[h]||0;return `<div class="c" title="${h}:00–${h+1}:00 · ${t} intentos fallidos${b?`, ${b} con negocio cerrado`:""}">${t-b?`<i style="height:${(t-b)/mx*100}%"></i>`:""}${b?`<i class="bc" style="height:${b/mx*100}%"></i>`:""}</div>`}).join("");
   return `<div class="hist"><div class="band" style="left:calc(${5/15*100}% );width:calc(${3/15*100}%)"></div>${cols}</div><div class="hax">${H.map(h=>`<span>${h}</span>`).join("")}</div>
   <div class="legend"><span><i style="background:var(--accent)"></i>Negocio cerrado</span><span><i style="background:var(--muted)"></i>Otros motivos</span><span><i style="background:var(--risk);opacity:.35"></i>Franja de cierre 13–16 h</span></div>`}
+const qPaq=q=>(q.rec||0)+(q.pend||0),qExtra=q=>Math.max(0,(q.at||0)-qPaq(q));
 function qKpis(q){return `<div class="qk num">
-  <div><span class="lbl">Intentos fallidos</span><b>${nf.format(q.at)}</b><small>todos los intentos sin éxito del día</small></div>
+  <div><span class="lbl">Intentos fallidos</span><b>${nf.format(q.at)}</b><small>= ${pl(qPaq(q),"paquete","paquetes")} + ${pl(qExtra(q),"reintento","reintentos")} sobre el mismo paquete</small></div>
+  <div><span class="lbl">Paquetes con intento fallido</span><b>${nf.format(qPaq(q))}</b><small>= entregados después + siguen sin entregar</small></div>
   <div><span class="lbl">Entregados después</span><b class="pos">${nf.format(q.rec)}</b><small>se entregaron en otro intento</small></div>
   <div><span class="lbl">Siguen sin entregar</span><b class="${q.pend?"neg":""}">${nf.format(q.pend)}</b><small>tras el intento fallido</small></div>
   <div><span class="lbl">Con 2 o más intentos</span><b>${nf.format(q.dbl)}</b><small>paquetes reintentados</small></div>
@@ -428,8 +436,8 @@ function renderCalidad(S){
   const con=S.filter(s=>s.q2);$("calidad").hidden=!con.length;if(!con.length)return;
   $("qfil").innerHTML=[["","Todos"],...con.map(s=>[s.c,s.c])].map(([v,l])=>`<button class="fchip" data-qf="${v}" aria-pressed="${QFIL===v}">${l}</button>`).join("");
   const sel=QFIL?con.filter(s=>s.c===QFIL):con,q=qAgg(sel);
-  const tabla=`<div class="box"><h2>Por site</h2><div class="qwrap"><table class="qt num"><thead><tr><th>Site</th><th>Intentos</th><th>Entregados después</th><th>Sin entregar</th><th>2+ intentos</th><th>Cerrado 13–16</th><th>Motivo principal</th></tr></thead><tbody>${con.map(s=>{const x=s.q2,top=Object.entries(x.rz||{}).sort((a,b)=>b[1]-a[1])[0];
-    return `<tr data-q="${s.c}"><td>${s.c}</td><td>${nf.format(x.at)}</td><td>${nf.format(x.rec)}</td><td class="${x.pend?"neg":""}">${nf.format(x.pend)}</td><td>${nf.format(x.dbl)}</td><td>${nf.format(b1316(x))}</td><td style="text-align:left">${top?esc(rzn(top[0]))+" ("+top[1]+")":"—"}</td></tr>`}).join("")}</tbody></table></div></div>`;
+  const tabla=`<div class="box"><h2>Por site</h2><div class="qwrap"><table class="qt num"><thead><tr><th>Site</th><th>Intentos</th><th>Paquetes</th><th>Entregados después</th><th>Sin entregar</th><th>2+ intentos</th><th>Cerrado 13–16</th><th>Motivo principal</th></tr></thead><tbody>${con.map(s=>{const x=s.q2,top=Object.entries(x.rz||{}).sort((a,b)=>b[1]-a[1])[0];
+    return `<tr data-q="${s.c}"><td>${s.c}</td><td>${nf.format(x.at)}</td><td>${nf.format(qPaq(x))}</td><td>${nf.format(x.rec)}</td><td class="${x.pend?"neg":""}">${nf.format(x.pend)}</td><td>${nf.format(x.dbl)}</td><td>${nf.format(b1316(x))}</td><td style="text-align:left">${top?esc(rzn(top[0]))+" ("+top[1]+")":"—"}</td></tr>`}).join("")}</tbody></table></div></div>`;
   const pk=Object.values(q.pk).reduce((a,b)=>a+b,0);
   $("qbody").innerHTML=`<div style="display:grid;gap:10px">${qKpis(q)}
    <div class="qgrid"><div class="box"><h2>Motivo del intento</h2>${rzBars(q.rz,"BUSINESS_CLOSED")}</div>
@@ -441,8 +449,8 @@ function renderCalidad(S){
 document.addEventListener("click",e=>{const f=e.target.closest("[data-qf]");if(f){QFIL=f.dataset.qf;renderCalidad([...SNAP.s].sort((a,b)=>ORDER.indexOf(a.c)-ORDER.indexOf(b.c)));return}
   const r=e.target.closest("tr[data-q]");if(r){QFIL=r.dataset.q;renderCalidad([...SNAP.s].sort((a,b)=>ORDER.indexOf(a.c)-ORDER.indexOf(b.c)));$("calidad").scrollIntoView({behavior:"smooth"})}});
 function qBox(s){const q=s.q2;if(!q)return "";
-  return `<div class="box"><h2>Calidad</h2><div class="stats num"><div><span class="lbl">Intentos fallidos</span><b>${q.at}</b></div><div><span class="lbl">Entregados después</span><b class="pos">${q.rec}</b></div><div><span class="lbl">Sin entregar</span><b class="${q.pend?"neg":""}">${q.pend}</b></div></div>
-   <div class="note">${q.dbl} paquetes con 2 o más intentos · ${b1316(q)} negocios cerrados entre 13 y 16 h</div>${rzBars(q.rz,"BUSINESS_CLOSED")}${histo(q)}</div>`}
+  return `<div class="box"><h2>Calidad</h2><div class="stats num"><div><span class="lbl">Paquetes con fallo</span><b>${qPaq(q)}</b></div><div><span class="lbl">Entregados después</span><b class="pos">${q.rec}</b></div><div><span class="lbl">Sin entregar</span><b class="${q.pend?"neg":""}">${q.pend}</b></div></div>
+   <div class="note">${pl(q.at,"intento fallido","intentos fallidos")} = ${pl(qPaq(q),"paquete","paquetes")} (${q.rec} entregados después + ${q.pend} sin entregar) + ${pl(qExtra(q),"reintento","reintentos")} · ${pl(q.dbl,"paquete","paquetes")} con 2 o más intentos · ${pl(b1316(q),"negocio cerrado","negocios cerrados")} entre 13 y 16 h</div>${rzBars(q.rz,"BUSINESS_CLOSED")}${histo(q)}</div>`}
 function renderBloques(){
   const el=$("bloques");const B=BLQ;if(!B||!B.s){el.hidden=true;return}el.hidden=false;
   const dias=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];const d=new Date(B.f+"T12:00:00");
@@ -451,10 +459,10 @@ function renderBloques(){
   const cyc=s=>s.cy?Object.entries(s.cy).map(([k,x])=>`${k} ${x.b}/${x.d}`).join(" · "):"";
   el.innerHTML=`<div class="top"><h2>Bloques de mañana · ${dias[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}</h2><div class="note">Bloques de Amazon frente a conductores con turno de Driver en Deputy. Leído a las ${esc(B.h)}; se revisa cada 2 horas.</div></div>
   <div class="box"><div class="qwrap"><table class="qt num"><thead><tr><th>Site</th><th>Bloques Amazon</th><th>Bloques asignados</th><th>Conductores Deputy</th><th>Sobrantes en Deputy</th><th>Por ciclo (bloques/conductores)</th></tr></thead><tbody>
-  ${S.map(s=>s.err?`<tr><td>${s.c}</td><td colspan="5" class="note">Sin datos de Amazon</td></tr>`:`<tr><td>${s.c}</td><td>${s.b}</td><td>${s.a}${s.b?` <small class="note">(${Math.round(100*s.a/s.b)}%)</small>`:""}</td><td>${s.d}</td><td><b class="${s.so?"pos":""}">${s.so}</b>${s.fa?` <span class="neg">· faltan ${s.fa}</span>`:""}</td><td class="note">${cyc(s)}</td></tr>`).join("")}
+  ${S.map(s=>s.err?`<tr><td>${s.c}</td><td colspan="5" class="note">Sin datos de Amazon</td></tr>`:s.nod?`<tr><td>${s.c}</td><td>${s.b}</td><td>${s.a}${s.b?` <small class="note">(${Math.round(100*s.a/s.b)}%)</small>`:""}</td><td colspan="3" class="note" style="text-align:left">Sin área propia en Deputy: sus conductores se planifican en DQA4</td></tr>`:`<tr><td>${s.c}</td><td>${s.b}</td><td>${s.a}${s.b?` <small class="note">(${Math.round(100*s.a/s.b)}%)</small>`:""}</td><td>${s.d}</td><td><b class="${s.so?"pos":""}">${s.so}</b>${s.fa?` <span class="neg">· faltan ${s.fa}</span>`:""}</td><td class="note">${cyc(s)}</td></tr>`).join("")}
   <tr style="font-weight:700"><td>Total</td><td>${T.b}</td><td>${T.a}</td><td></td><td>${T.so}${T.fa?` <span class="neg">· faltan ${T.fa}</span>`:""}</td><td></td></tr></tbody></table></div>
   ${B.err?`<div class="note neg">${esc(B.err)}</div>`:""}
-  <div class="note">Solo cuenta bloques activos (no cancelados). VAD4 se compara por turno: mañana con el mayor de A/E y tarde con el mayor de B/C. En VES2 y VCN1, cada ciclo con sus turnos.</div></div>`}
+  <div class="note">Solo cuenta bloques activos (no cancelados). EQZ3 aparece solo los días que tiene bloques. VAD4 se compara por turno: mañana con el mayor de A/E y tarde con el mayor de B/C. En VES2 y VCN1, cada ciclo con sus turnos.</div></div>`}
 function renderResumen(){
   const el=$("resumen");if(!RES||!SNAP||RES.f!==SNAP.f){el.hidden=true;return}el.hidden=false;
   const T=RES.s.reduce((a,s)=>{["r","p","pc","e","d"].forEach(k=>a[k]+=s[k]||0);return a},{r:0,p:0,pc:0,e:0,d:0});
@@ -474,7 +482,7 @@ function openSite(code){
   const cyc=VOLTA.has(s.c)&&Object.keys(s.cy||{}).length?`<div class="box"><span class="lbl">Ciclos</span>${CYO.filter(k=>s.cy[k]).map(k=>{const c=s.cy[k];const x=pct(c.pc,c.p),y=pct(c.pp,c.p);const late=(c.st.BEHIND||0)+(c.st.AT_RISK||0);
     return `<div class="cy"><span class="k">${k}</span><div class="bar" title="${c.r} rutas"><i style="width:${x}%"></i><u style="left:calc(${y}% - 1px)"></u></div><span class="v num">${fp(x)}% · ${c.r} rutas${c.nd!=null?` · ${c.nd} cond.`:""}${s.im&&s.im[k]!=null?` · <span class="${s.im[k]?"neg":"pos"}">${s.im[k]} impactados</span>`:""}${late?` · <span class="neg">${late}</span>`:""}</span></div>`}).join("")}</div>`:"";
   const groups=AL.filter(g=>a[g.k].length).map(g=>`<div class="agroup ${g.sev}"><span class="lbl">${g.t} · ${a[g.k].length}</span>${a[g.k].map(x=>`<div class="ai"><span class="mono">${esc(x.ru)}</span><span class="dr" title="${esc(x.dr)}">${esc(x.dr)}</span><span></span><span class="meta num">${g.line(x)}</span></div>`).join("")}</div>`).join("")
-    +(a.wa.length?`<div class="agroup crit"><span class="lbl">Anomalías de horas · ${a.wa.length}</span>${a.wa.map(x=>`<div class="ai"><span class="dr" style="grid-column:1 / 4">${esc(x.dr||"Conductor")}</span><span class="meta">${esc(x.x)}</span></div>`).join("")}</div>`:"");
+    +(a.wa.length?`<div class="agroup crit"><span class="lbl">Anomalías de horas · ${a.wa.length}</span>${a.wa.map(x=>`<div class="ai"><span class="dr" style="grid-column:1 / 4">${esc(x.dr||"Conductor sin identificar")}</span><span class="meta">Anomalía de horas registrada por Amazon</span></div>`).join("")}</div>`:"");
   const rrow=(r,kind)=>`<div class="ai"><span class="mono">${esc(r.ru)}</span><span class="dr" title="${esc(r.dr)}">${esc(r.dr)}</span><span class="dl num ${kind==="good"?"pos":"neg"}">${sg(r.dl)}</span><span class="meta num">${STN[r.st]} · ${r.pc}/${r.p} paradas${r.sal?` · sale ${esc(r.sal)}`:""}${r.cy?` · ciclo ${esc(r.cy)}`:""}</span></div>`;
   $("drawer").innerHTML=`
     <div class="dh"><div><span class="lbl">${VOLTA.has(s.c)?"VOLTA":"Next Day"}${n.cc?` · ciclo ${n.cc} en curso`:""} · ${n.r} rutas${n.nd!=null?` · ${n.nd} conductores`:""} · ${SEVTXT[sev]}</span><h3 id="dTitle" class="code">${esc(s.c)}</h3></div><button class="close" id="dClose">Cerrar</button></div>
@@ -482,7 +490,8 @@ function openSite(code){
       <div class="lbl" style="margin-bottom:-6px">Paradas hechas${n.cc?` · ciclo ${esc(n.cc)}`:""}</div><div class="big"><span class="pct num">${fp(pr)}<small>%</small></span><span class="trend num"><b class="${dl>=0?"pos":"neg"}">${sg(dl)} paradas</b><span class="note">frente al plan (${fp(pl)}%)</span></span></div>
       <div class="bar"><i style="width:${pr}%"></i><u style="left:calc(${pl}% - 1px)"></u></div>
       ${pkLine(s)}
-      <div class="stats num"><div><span class="lbl">Entregados</span><b>${nf.format(s.e)}</b></div><div><span class="lbl">Restantes</span><b>${nf.format(s.q)}</b></div><div><span class="lbl">Devueltos</span><b class="${s.d?"neg":""}">${nf.format(s.d)}</b></div></div>
+      <div class="stats num"><div title="Paquetes entregados hoy"><span class="lbl">Entregados</span><b>${nf.format(s.e)}</b></div><div title="Paquetes que siguen en la furgoneta sin entregar ni devolver"><span class="lbl">Por entregar</span><b>${nf.format(s.q)}</b></div><div title="Paquetes ya marcados como devueltos a la estación"><span class="lbl">Devueltos</span><b class="${s.d?"neg":""}">${nf.format(s.d)}</b></div></div>
+      <div class="note num">Entregados + por entregar + devueltos = ${nf.format(paq(s))} paquetes. Son grupos distintos: un paquete solo está en uno.</div>
       <div><span class="lbl">Evolución de hoy</span>${spark(s.c)}</div>
     </div>
     ${cyc}
@@ -507,6 +516,7 @@ function render(){
   renderStamp();
   if(!SNAP) return;
   const S=[...SNAP.s].sort((a,b)=>ORDER.indexOf(a.c)-ORDER.indexOf(b.c));
+  ["boardH","qH"].forEach(i=>$(i).textContent=`· lectura de las ${SNAP.h}`);{const hs=eventos("").map(e=>e.h).sort();$("cH").textContent=hs.length?`· última lectura con cambios ${hs[hs.length-1]}`:""}
   renderKpis(S);renderUrgent(S);renderBoard(S);renderBloques();renderResumen();renderCalidad(S);renderCambios();
   if(OPEN) openSite(OPEN); else {const h=location.hash.slice(1);if(h&&ORDER.includes(h))openSite(h)}
 }
@@ -516,7 +526,7 @@ async function cargar(){
     const r=await fetch("data.json?t="+Date.now(),{cache:"no-store"});
     if(!r.ok) throw new Error(r.status);
     const j=await r.json();
-    SNAP=j.actual||null;HIST=j.historial||null;CAMB=j.cambios||null;RES=j.resumen||null;BLQ=j.bloques||null;render();
+    SNAP=j.actual||null;CADA=j.cada||30;HIST=j.historial||null;CAMB=j.cambios||null;RES=j.resumen||null;BLQ=j.bloques||null;render();
   }catch(e){if(!SNAP)$("stampTxt").textContent="No se pueden leer los datos ahora"}
 }
 cargar();setInterval(cargar,120000);setInterval(renderStamp,60000);
